@@ -108,7 +108,14 @@ class Eccodes(CMakePackage):
         description="List of extra definitions to install",
     )
 
-    variant("geo", default=False, description="Enable eckit::geo")
+    variant(
+        "geography",
+        default="native",
+        values=("none", "native", conditional("eckit", when="@2.40:")),
+        multi=False,
+        when="@2.38:",
+        description="Geoiterator and nearest neighbour implementation",
+    )
 
     depends_on("c", type="build")
     depends_on("cxx", type="build")
@@ -138,10 +145,10 @@ class Eccodes(CMakePackage):
 
     conflicts("+openmp", when="+pthreads", msg="Cannot enable both POSIX threads and OMP")
 
-    depends_on("eckit", when="+geo")
-    depends_on("eckit@1.30:", when="@2.40: +geo")
-    depends_on("eckit@2.1:", when="@2.47.3: +geo")
-    depends_on("eckit@2.3:", when="@2.49: +geo")
+    depends_on("eckit", when="geography=eckit")
+    depends_on("eckit@1.30:", when="@2.40: geography=eckit")
+    depends_on("eckit@2.1:", when="@2.47.3: geography=eckit")
+    depends_on("eckit@2.3:", when="@2.49: geography=eckit")
 
     conflicts(
         "+netcdf",
@@ -342,8 +349,6 @@ class Eccodes(CMakePackage):
             self.define_from_variant("ENABLE_ECCODES_THREADS", "pthreads"),
             self.define_from_variant("ENABLE_ECCODES_OMP_THREADS", "openmp"),
             self.define_from_variant("ENABLE_MEMFS", "memfs"),
-            self.define_from_variant("ENABLE_GEOGRAPHY", "geo"),
-            self.define_from_variant("ENABLE_ECKIT_GEO", "geo"),
             self.define(
                 "ENABLE_PYTHON{0}".format("2" if self.spec.satisfies("@2.20.0:") else ""), False
             ),
@@ -381,6 +386,12 @@ class Eccodes(CMakePackage):
                 args.append(
                     self.define("ENABLE_USE_SHARED_LIB_AEC", "+shared" in self.spec["libaec"])
                 )
+
+        if self.spec.satisfies("@2.38:"):
+            geography = self.spec.variants["geography"].value
+            args.append(self.define("ENABLE_GEOGRAPHY", geography != "none"))
+            if self.spec.satisfies("@2.40:"):
+                args.append(self.define("ENABLE_ECKIT_GEO", geography == "eckit"))
 
         return args
 
